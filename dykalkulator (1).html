@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>dykalkulator</title>
+<meta name="claude:search" content="dykalkulator adalah kalkulator web berdesain biru gelap. Pengguna menghitung lewat tombol, keyboard, atau mengetik soal dalam bahasa Indonesia seperti '15% dari 200' atau 'akar 144'. Tampilannya dark blue modern, mirip aplikasi kalkulator HP dengan kolom Tanya AI.">
+<style>
+:root{--bg:#050b1f;--card:#0b1736;--key:#13234d;--key2:#1b3166;--acc:#3b82f6;--acc2:#60a5fa;--txt:#e6eeff;--mut:#8aa0cf;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#0f2257,var(--bg) 60%);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;align-items:center;padding:16px}
+.app{width:100%;max-width:380px;background:var(--card);border:1px solid #1d3269;border-radius:24px;padding:18px;box-shadow:0 20px 60px #000a}
+h1{margin:0 0 12px;font-size:18px;letter-spacing:.5px;color:var(--acc2);display:flex;align-items:center;gap:8px}
+h1 span{font-size:11px;background:var(--acc);color:#fff;padding:2px 8px;border-radius:99px}
+.disp{background:#060e26;border-radius:16px;padding:14px;text-align:right;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.ex{color:var(--mut);font-size:14px;min-height:20px;word-break:break-all}
+.res{font-size:38px;font-weight:600;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+button{border:0;border-radius:14px;padding:16px 0;font-size:19px;background:var(--key);color:var(--txt);cursor:pointer;transition:.12s}
+button:hover{background:var(--key2)}button:active{transform:scale(.95)}
+.op{background:#1a3a7a;color:var(--acc2)}.eq{background:var(--acc);color:#fff}.eq:hover{background:#2563eb}
+.clr{color:#fca5a5}
+.ai{margin-top:16px;display:flex;gap:8px}
+.ai input{flex:1;min-width:0;background:#060e26;border:1px solid #1d3269;border-radius:12px;color:var(--txt);padding:12px;font-size:14px;outline:none}
+.ai input:focus{border-color:var(--acc)}
+.ai input{color:#e6eeff;-webkit-text-fill-color:#e6eeff;caret-color:#60a5fa}
+.ai button{padding:0 14px;font-size:14px;background:var(--acc);color:#fff}
+.hint{font-size:12px;color:var(--mut);margin:8px 2px 0;min-height:16px}
+.dv{margin-top:18px;border-top:1px solid #1d3269;padding-top:14px}
+.dv h2{margin:0 0 8px;font-size:15px;color:var(--acc2)}
+.dv .ai{margin-top:0}
+.out{margin-top:10px;background:#060e26;border-radius:12px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-line;word-break:break-word}
+.out b{color:var(--acc2)}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>dykalkulator <span>AI</span></h1>
+<div class="disp"><div class="ex" id="ex"></div><div class="res" id="res">0</div></div>
+<div class="grid" id="g"></div>
+<div class="ai"><input id="q" placeholder="Tanya AI: 15% dari 200" autocomplete="off"><button id="ask">Hitung</button></div>
+<div class="hint" id="hint">Contoh: akar 144, 2 pangkat 10, 50 ditambah 25</div>
+<div class="dv"><h2>Turunan f'(x)</h2><div class="ai"><input id="fx" value="20x*5+3xpangkat2" autocomplete="off"><button id="dbtn">Turunkan</button></div><div class="out" id="dout"></div><div class="hint">Bisa pakai x, angka, + − * / ^ dan kurung. Contoh: (x+1)*(x-2) atau 6x^3/2. Pembagi harus satu suku (angka atau x^n).</div></div>
+</div>
+<script>
+var ex=document.getElementById('ex'),res=document.getElementById('res'),hint=document.getElementById('hint');
+var expr='';
+var keys=[['C','clr'],['(',''],[')',''],['÷','op'],['7',''],['8',''],['9',''],['×','op'],['4',''],['5',''],['6',''],['−','op'],['1',''],['2',''],['3',''],['+','op'],['0',''],['.',''],['⌫',''],['=','eq'],['%','op'],['^','op']];
+var g=document.getElementById('g');
+keys.forEach(function(k){var b=document.createElement('button');b.textContent=k[0];if(k[1])b.className=k[1];b.onclick=function(){press(k[0])};g.appendChild(b)});
+function calc(s){
+  s=s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\*\*/g,'^').replace(/\s+/g,'');
+  var tk=s.match(/\d*\.\d+|\d+\.?|[+\-*\/^()%√]/g)||[];
+  if(!tk.length||tk.join('')!==s)throw 1;
+  var i=0;
+  function ex(){var r=tm();while(tk[i]==='+'||tk[i]==='-'){var o=tk[i++],b=tm();r=o==='+'?r+b:r-b}return r}
+  function tm(){var r=un();while(tk[i]==='*'||tk[i]==='/'){var o=tk[i++],b=un();r=o==='*'?r*b:r/b}return r}
+  function un(){if(tk[i]==='-'){i++;return -un()}if(tk[i]==='+'){i++;return un()}return pw()}
+  function pw(){var b=pc();if(tk[i]==='^'){i++;return Math.pow(b,un())}return b}
+  function pc(){var r=at();while(tk[i]==='%'){i++;r=r/100}return r}
+  function at(){var t=tk[i++];if(t===undefined)throw 1;if(t==='('){var r=ex();if(tk[i++]!==')')throw 1;return r}if(t==='√')return Math.sqrt(at());if(/^[\d.]/.test(t))return parseFloat(t);throw 1}
+  var v=ex();
+  if(i!==tk.length||typeof v!=='number'||!isFinite(v))throw 1;
+  return Math.round(v*1e10)/1e10;
+}
+function show(){ex.textContent=expr;}
+function press(k){
+  hint.textContent='';
+  if(k==='C'){expr='';res.textContent='0';show();return}
+  if(k==='⌫'){expr=expr.slice(0,-1);show();return}
+  if(k==='='){try{var r=calc(expr||'0');ex.textContent=expr+' =';res.textContent=r.toLocaleString('id-ID',{maximumFractionDigits:10});expr=String(r)}catch(e){res.textContent='Error';expr=''}return}
+  expr+=k;show();
+  try{var p=calc(expr);res.textContent=p.toLocaleString('id-ID',{maximumFractionDigits:10})}catch(e){}
+}
+document.addEventListener('keydown',function(e){
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+  var m={'*':'×','/':'÷','-':'−'};var k=e.key;
+  if(/^[0-9.+()%^]$/.test(k))press(k);
+  else if(m[k]){e.preventDefault();press(m[k])}
+  else if(k==='Enter'||k==='='){e.preventDefault();press('=')}
+  else if(k==='Backspace')press('⌫');
+  else if(k==='Escape')press('C');
+});
+var N='(\\d+(?:[.,]\\d+)?)';
+function nlp(s){
+  s=s.toLowerCase().replace(/(\d),(\d)/g,'$1.$2');
+  s=s.replace(new RegExp(N+'\\s*(?:persen|%)\\s*dari\\s*'+N),'($1/100*$2)');
+  s=s.replace(new RegExp('akar(?:\\s*kuadrat)?(?:\\s*dari)?\\s*'+N),'√$1');
+  s=s.replace(/ditambah|tambah|plus/g,'+').replace(/dikurangi|kurang|minus/g,'-')
+     .replace(/dikali|kali|\bx\b/g,'*').replace(/dibagi|bagi/g,'/').replace(/pangkat/g,'^').replace(/[×]/g,'*').replace(/[÷]/g,'/');
+  return s;
+}
+function ask(){
+  var q=document.getElementById('q').value.trim();if(!q)return;
+  var s=nlp(q);
+  try{
+    var v=calc(s);
+    ex.textContent=q+' =';res.textContent=v.toLocaleString('id-ID',{maximumFractionDigits:10});expr=String(v);
+    hint.textContent='Dibaca sebagai: '+s;
+  }catch(e){hint.textContent='Maaf, soalnya belum bisa dibaca. Coba: "15% dari 200" atau "akar 144".'}
+}
+document.getElementById('ask').onclick=ask;
+function parseTerms(s){
+  s=s.toLowerCase().replace(/pangkat/g,'^').replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\s+/g,'').replace(/^f\(x\)=/,'');
+  var tk=s.match(/\d*\.\d+|\d+|x|[+\-*\/^()]/g)||[];
+  if(!tk.length||tk.join('')!==s)throw 1;
+  var i=0;
+  function add(a,b,k){var r={},e;for(e in a)r[e]=a[e];for(e in b)r[e]=(r[e]||0)+k*b[e];return r}
+  function mul(a,b){var r={},x,y,e;for(x in a)for(y in b){e=+x+ +y;r[e]=(r[e]||0)+a[x]*b[y]}return r}
+  function mono(a){var ks=Object.keys(a).filter(function(k){return Math.abs(a[k])>1e-12});if(ks.length!==1)throw 1;return [+ks[0],a[ks[0]]]}
+  function div(a,b){var m=mono(b),r={},e;for(e in a)r[+e-m[0]]=a[e]/m[1];return r}
+  function pw(a,n){var r={},j;if(n<0){var m=mono(a);r[m[0]*n]=Math.pow(m[1],n);return r}r={0:1};for(j=0;j<n;j++)r=mul(r,a);return r}
+  function atom(){var t=tk[i++];if(t===undefined)throw 1;if(t==='x')return {1:1};if(t==='('){var r=expr();if(tk[i++]!==')')throw 1;return r}if(/^\d|^\./.test(t))return {0:parseFloat(t)};throw 1}
+  function power(){var b=atom();if(tk[i]==='^'){i++;var sg=1;if(tk[i]==='-'){sg=-1;i++}var t=tk[i++];if(!t||!/^\d+$/.test(t))throw 1;var n=sg*parseInt(t,10);if(Math.abs(n)>20)throw 1;return pw(b,n)}return b}
+  function unary(){if(tk[i]==='-'){i++;return add({},unary(),-1)}return power()}
+  function trm(){var r=unary();while(i<tk.length){var t=tk[i];if(t==='*'){i++;r=mul(r,unary())}else if(t==='/'){i++;r=div(r,unary())}else if(t==='x'||t==='('||/^\d|^\./.test(t)){r=mul(r,power())}else break}return r}
+  function expr(){var r=trm();while(tk[i]==='+'||tk[i]==='-'){var o=tk[i++];r=add(r,trm(),o==='+'?1:-1)}return r}
+  var res=expr();if(i!==tk.length)throw 1;
+  return res;
+}
+function parseTermsOld(s){
+  s=s.toLowerCase().replace(/pangkat/g,'^').replace(/×/g,'*').replace(/−/g,'-').replace(/\s+/g,'').replace(/^f\(x\)=/,'');
+  s=s.replace(/-/g,'+-');
+  var parts=s.split('+').filter(Boolean),m={};
+  if(!parts.length)throw 1;
+  parts.forEach(function(p){
+    var c=1,pw=0;
+    p.split('*').forEach(function(f){
+      var r=/^(-?)(\d*\.?\d*)(x(?:\^(\d+))?)?$/.exec(f);
+      if(!r||f===''||f==='-')throw 1;
+      var n=r[2]===''?(r[3]?1:NaN):parseFloat(r[2]);
+      if(isNaN(n))throw 1;
+      c*=(r[1]?-n:n);
+      if(r[3])pw+=r[4]?parseInt(r[4],10):1;
+    });
+    m[pw]=(m[pw]||0)+c;
+  });
+  return m;
+}
+function term(c,p){var a=Math.abs(c),cs=(a===1&&p!==0)?'':String(Math.round(a*1e10)/1e10);return cs+(p!==0?'x'+(p>1?'^'+p:(p<0?'^('+p+')':'')):'')}
+function tfull(c,p){return (c<0?'−':'')+term(c,p)}
+function pows(m){return Object.keys(m).map(Number).sort(function(a,b){return b-a}).filter(function(p){return Math.abs(m[p])>1e-12})}
+function poly(m){var ps=pows(m);if(!ps.length)return '0';return ps.map(function(p,i){var c=m[p];return (c<0?(i?' − ':'−'):(i?' + ':''))+term(c,p)}).join('')}
+function derive(){
+  var o=document.getElementById('dout');
+  try{
+    var m=parseTerms(document.getElementById('fx').value),d={},lines=[];
+    pows(m).forEach(function(p){if(p!==0)d[p-1]=(d[p-1]||0)+m[p]*p});
+    var raw=document.getElementById('fx').value.trim(),ps=pows(m);
+    function rn(v){return String(Math.round(v*1e10)/1e10).replace('-','−')}
+    function pr(v){return v<0?'('+rn(v)+')':rn(v)}
+    lines.push('Langkah 1 — Tulis fungsinya\nf(x) = '+raw);
+    lines.push('Langkah 2 — Sederhanakan dulu (kali, bagi, kurung, gabung suku sejenis)\nf(x) = '+poly(m));
+    var st=['Langkah 3 — Turunkan tiap suku\nAturan: d/dx (a·x^n) = a·n·x^(n−1). Angka biasa turunannya 0.'];
+    ps.forEach(function(p){
+      var c=m[p];
+      if(p===0)st.push('• '+tfull(c,0)+'  →  0  (angka biasa)');
+      else st.push('• '+tfull(c,p)+'  →  '+pr(c)+'·'+pr(p)+'·x^('+pr(p)+'−1)  =  '+tfull(c*p,p-1));
+    });
+    lines.push(st.join('\n'));
+    lines.push("Langkah 4 — Gabungkan semua hasil\nf'(x) = "+poly(d));
+    var chk=0;pows(d).forEach(function(p){chk+=d[p]*Math.pow(2,p)});
+    lines.push("Cek cepat: untuk x = 2, f'(2) = "+rn(chk));
+    o.textContent=lines.join('\n\n');
+  }catch(e){o.textContent='Belum bisa dibaca. Contoh: 3x^2+5x-7';}
+}
+document.getElementById('dbtn').onclick=derive;
+document.getElementById('fx').addEventListener('keydown',function(e){if(e.key==='Enter')derive()});
+derive();
+document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')ask()});
+</script>
+</body>
+</html>
